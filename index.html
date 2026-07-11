@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flip Clock</title>
+<style>
+  :root {
+    /* One knob controls the whole clock size */
+    --u: min(11vw, 22vh);
+    --card-w: calc(var(--u) * 1.0);
+    --card-h: calc(var(--u) * 1.5);
+    --gap: calc(var(--u) * 0.12);
+    --radius: calc(var(--u) * 0.09);
+    --flip-ms: 280;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    background: #000;
+    color: #fff;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--u) * 0.35);
+  }
+
+  .clock {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+  }
+
+  .group {
+    display: flex;
+    gap: calc(var(--gap) * 0.6);
+  }
+
+  /* ---- Flip card ---- */
+  .card {
+    position: relative;
+    width: var(--card-w);
+    height: var(--card-h);
+    perspective: calc(var(--card-h) * 3);
+    font-size: calc(var(--card-h) * 0.72);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .half {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 50%;
+    overflow: hidden;
+    background: #161616;
+    backface-visibility: hidden;
+  }
+
+  .half span {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: var(--card-h);
+    line-height: var(--card-h);
+    text-align: center;
+    color: #f5f5f5;
+  }
+
+  .upper, .flap-top {
+    top: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    border-bottom: 1px solid #000;
+  }
+  .upper span, .flap-top span { top: 0; }
+
+  .lower, .flap-bottom {
+    bottom: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: #1d1d1d;
+  }
+  .lower span, .flap-bottom span { top: calc(var(--card-h) * -0.5); }
+
+  .flap-top {
+    z-index: 2;
+    transform-origin: center bottom;
+    visibility: hidden;
+  }
+  .flap-bottom {
+    z-index: 2;
+    transform-origin: center top;
+    transform: rotateX(90deg);
+    visibility: hidden;
+  }
+  .flap-top.animating, .flap-bottom.animating { visibility: visible; }
+  .flap-top.animating {
+    animation: fold calc(var(--flip-ms) * 1ms) ease-in forwards;
+  }
+  .flap-bottom.animating {
+    animation: unfold calc(var(--flip-ms) * 1ms) calc(var(--flip-ms) * 1ms) ease-out forwards;
+  }
+  .flap-top.animating   { background: #101010; }
+
+  @keyframes fold   { from { transform: rotateX(0deg); }   to { transform: rotateX(-90deg); } }
+  @keyframes unfold { from { transform: rotateX(90deg); }  to { transform: rotateX(0deg); } }
+
+  /* Hinge line across the middle */
+  .card::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    transform: translateY(-50%);
+    background: #000;
+    z-index: 5;
+  }
+
+  /* ---- Colon separator ---- */
+  .colon {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: calc(var(--card-h) * 0.22);
+    height: var(--card-h);
+  }
+  .colon i {
+    width: calc(var(--u) * 0.13);
+    height: calc(var(--u) * 0.13);
+    border-radius: 50%;
+    background: #e8e8e8;
+  }
+
+  /* ---- Fullscreen button ---- */
+  #fs-btn {
+    background: transparent;
+    color: #9a9a9a;
+    border: 1px solid #3a3a3a;
+    border-radius: 999px;
+    padding: 0.55em 1.4em;
+    font-size: clamp(12px, calc(var(--u) * 0.13), 18px);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  #fs-btn:hover { color: #fff; border-color: #fff; }
+  #fs-btn svg { width: 1.1em; height: 1.1em; fill: currentColor; }
+
+  /* Hide chrome while in fullscreen; reappears on mouse move */
+  body.fullscreen.idle { cursor: none; }
+  body.fullscreen.idle #fs-btn { opacity: 0; pointer-events: none; }
+  #fs-btn { transition: opacity 0.4s, color 0.2s, border-color 0.2s; }
+</style>
+</head>
+<body>
+
+  <div class="clock" id="clock" aria-label="Current time"></div>
+
+  <button id="fs-btn" title="Toggle fullscreen (F)">
+    <svg id="fs-icon-expand" viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/></svg>
+    <svg id="fs-icon-collapse" viewBox="0 0 24 24" style="display:none"><path d="M10 4v6H4V8h4V4h2zm10 4v2h-6V4h2v4h4zM4 14h6v6H8v-4H4v-2zm10 0h6v2h-4v4h-2v-6z"/></svg>
+    <span id="fs-label">Fullscreen</span>
+  </button>
+
+<script>
+(function () {
+  var clock = document.getElementById("clock");
+  var digits = [];
+
+  function makeCard() {
+    var card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML =
+      '<div class="half upper"><span></span></div>' +
+      '<div class="half lower"><span></span></div>' +
+      '<div class="half flap-top"><span></span></div>' +
+      '<div class="half flap-bottom"><span></span></div>';
+    return card;
+  }
+
+  function makeColon() {
+    var c = document.createElement("div");
+    c.className = "colon";
+    c.innerHTML = "<i></i><i></i>";
+    return c;
+  }
+
+  // Build HH : MM : SS
+  for (var g = 0; g < 3; g++) {
+    var group = document.createElement("div");
+    group.className = "group";
+    for (var d = 0; d < 2; d++) {
+      var card = makeCard();
+      group.appendChild(card);
+      digits.push({
+        el: card,
+        upper: card.querySelector(".upper span"),
+        lower: card.querySelector(".lower span"),
+        flapTop: card.querySelector(".flap-top"),
+        flapBottom: card.querySelector(".flap-bottom"),
+        value: null
+      });
+    }
+    clock.appendChild(group);
+    if (g < 2) clock.appendChild(makeColon());
+  }
+
+  var FLIP_MS = 280;
+
+  function setDigit(digit, val) {
+    if (digit.value === val) return;
+
+    if (digit.value === null) {
+      // First paint: no animation
+      digit.upper.textContent = val;
+      digit.lower.textContent = val;
+      digit.value = val;
+      return;
+    }
+
+    var old = digit.value;
+    digit.value = val;
+
+    // Static upper immediately shows the new value; the falling flap
+    // covers it with the old value until it folds away.
+    digit.upper.textContent = val;
+    digit.flapTop.firstChild.textContent = old;
+    digit.flapBottom.firstChild.textContent = val;
+
+    digit.flapTop.classList.remove("animating");
+    digit.flapBottom.classList.remove("animating");
+    void digit.flapTop.offsetWidth; // restart animations
+    digit.flapTop.classList.add("animating");
+    digit.flapBottom.classList.add("animating");
+
+    clearTimeout(digit.timer);
+    digit.timer = setTimeout(function () {
+      digit.lower.textContent = val;
+      digit.flapTop.classList.remove("animating");
+      digit.flapBottom.classList.remove("animating");
+    }, FLIP_MS * 2);
+  }
+
+  function tick() {
+    var now = new Date();
+    var s =
+      String(now.getHours()).padStart(2, "0") +
+      String(now.getMinutes()).padStart(2, "0") +
+      String(now.getSeconds()).padStart(2, "0");
+    for (var i = 0; i < 6; i++) setDigit(digits[i], s[i]);
+  }
+
+  tick();
+  // Align updates to the top of each second
+  setTimeout(function () {
+    tick();
+    setInterval(tick, 1000);
+  }, 1000 - (Date.now() % 1000));
+
+  // ---- Fullscreen ----
+  var btn = document.getElementById("fs-btn");
+  var label = document.getElementById("fs-label");
+  var iconExpand = document.getElementById("fs-icon-expand");
+  var iconCollapse = document.getElementById("fs-icon-collapse");
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      document.documentElement.requestFullscreen();
+    }
+  }
+
+  btn.addEventListener("click", toggleFullscreen);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "f" || e.key === "F") toggleFullscreen();
+  });
+
+  document.addEventListener("fullscreenchange", function () {
+    var fs = !!document.fullscreenElement;
+    document.body.classList.toggle("fullscreen", fs);
+    label.textContent = fs ? "Exit" : "Fullscreen";
+    iconExpand.style.display = fs ? "none" : "";
+    iconCollapse.style.display = fs ? "" : "none";
+    if (!fs) document.body.classList.remove("idle");
+  });
+
+  // Auto-hide the button and cursor after 2.5s of no mouse movement in fullscreen
+  var idleTimer;
+  document.addEventListener("mousemove", function () {
+    document.body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () {
+      if (document.fullscreenElement) document.body.classList.add("idle");
+    }, 2500);
+  });
+})();
+</script>
+</body>
+</html>
