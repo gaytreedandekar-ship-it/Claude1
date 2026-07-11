@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flip Clock</title>
+<style>
+  :root {
+    --card-w: clamp(70px, 12vw, 160px);
+    --card-h: calc(var(--card-w) * 1.45);
+    --digit-size: calc(var(--card-w) * 1.15);
+    --card-bg: #111;
+    --card-face: #1a1a1a;
+    --digit-color: #f5f5f5;
+    --hinge: #000;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2.5rem;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  .clock {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--card-w) * 0.12);
+  }
+
+  .group {
+    display: flex;
+    gap: calc(var(--card-w) * 0.08);
+  }
+
+  .separator {
+    color: #f5f5f5;
+    font-size: calc(var(--card-w) * 0.5);
+    font-weight: 300;
+    line-height: var(--card-h);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: calc(var(--card-w) * 0.25);
+    padding: 0 calc(var(--card-w) * 0.05);
+  }
+
+  .separator span {
+    width: calc(var(--card-w) * 0.09);
+    height: calc(var(--card-w) * 0.09);
+    background: #f5f5f5;
+    border-radius: 50%;
+  }
+
+  /* ---------- Flip digit ---------- */
+
+  .digit {
+    position: relative;
+    width: var(--card-w);
+    height: var(--card-h);
+    perspective: calc(var(--card-w) * 4);
+    border-radius: calc(var(--card-w) * 0.08);
+    background: var(--card-bg);
+    box-shadow: 0 calc(var(--card-w) * 0.06) calc(var(--card-w) * 0.18) rgba(0,0,0,0.9),
+                inset 0 0 0 1px #2a2a2a;
+  }
+
+  .digit .half {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 50%;
+    overflow: hidden;
+    backface-visibility: hidden;
+  }
+
+  .digit .half span {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: var(--card-h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--digit-size);
+    font-weight: 600;
+    color: var(--digit-color);
+    background: var(--card-face);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* top halves show the upper part of the digit */
+  .digit .top,
+  .digit .flip-top {
+    top: 0;
+    border-radius: calc(var(--card-w) * 0.08) calc(var(--card-w) * 0.08) 0 0;
+    border-bottom: 1px solid var(--hinge);
+  }
+  .digit .top span,
+  .digit .flip-top span { top: 0; }
+
+  /* bottom halves show the lower part of the digit */
+  .digit .bottom,
+  .digit .flip-bottom {
+    bottom: 0;
+    border-radius: 0 0 calc(var(--card-w) * 0.08) calc(var(--card-w) * 0.08);
+    border-top: 1px solid var(--hinge);
+  }
+  .digit .bottom span,
+  .digit .flip-bottom span { bottom: 0; }
+
+  /* subtle shading like real split-flap cards */
+  .digit .top::after,
+  .digit .flip-top::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(255,255,255,0.05), rgba(255,255,255,0));
+    pointer-events: none;
+  }
+  .digit .bottom::after,
+  .digit .flip-bottom::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0));
+    pointer-events: none;
+  }
+
+  .digit .flip-top,
+  .digit .flip-bottom {
+    z-index: 2;
+    transform-style: preserve-3d;
+    display: none;
+  }
+
+  .digit .flip-top { transform-origin: bottom; }
+  .digit .flip-bottom { transform-origin: top; transform: rotateX(90deg); }
+
+  .digit.flipping .flip-top,
+  .digit.flipping .flip-bottom { display: block; }
+
+  .digit.flipping .flip-top {
+    animation: fold 0.3s ease-in forwards;
+  }
+  .digit.flipping .flip-bottom {
+    animation: unfold 0.3s ease-out 0.3s forwards;
+  }
+
+  @keyframes fold {
+    0%   { transform: rotateX(0deg); filter: brightness(1); }
+    100% { transform: rotateX(-90deg); filter: brightness(0.4); }
+  }
+
+  @keyframes unfold {
+    0%   { transform: rotateX(90deg); filter: brightness(0.4); }
+    100% { transform: rotateX(0deg); filter: brightness(1); }
+  }
+
+  /* ---------- Fullscreen button ---------- */
+
+  .fs-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: transparent;
+    color: #888;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 0.6rem 1.4rem;
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s, opacity 0.4s;
+    font-family: inherit;
+  }
+
+  .fs-btn:hover {
+    color: #f5f5f5;
+    border-color: #f5f5f5;
+  }
+
+  .fs-btn svg {
+    width: 1em;
+    height: 1em;
+    fill: currentColor;
+  }
+
+  /* hide the button when idle in fullscreen */
+  body.fullscreen.idle .fs-btn { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+
+  <div class="clock" id="clock" aria-label="Current time" role="timer">
+    <div class="group" data-unit="hours"></div>
+    <div class="separator"><span></span><span></span></div>
+    <div class="group" data-unit="minutes"></div>
+    <div class="separator"><span></span><span></span></div>
+    <div class="group" data-unit="seconds"></div>
+  </div>
+
+  <button class="fs-btn" id="fsBtn" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
+    </svg>
+    <span id="fsLabel">Fullscreen</span>
+  </button>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- build digits ---------- */
+
+  function createDigit() {
+    var digit = document.createElement("div");
+    digit.className = "digit";
+    digit.innerHTML =
+      '<div class="half top"><span>0</span></div>' +
+      '<div class="half bottom"><span>0</span></div>' +
+      '<div class="half flip-top"><span>0</span></div>' +
+      '<div class="half flip-bottom"><span>0</span></div>';
+    return digit;
+  }
+
+  var groups = {
+    hours: document.querySelector('[data-unit="hours"]'),
+    minutes: document.querySelector('[data-unit="minutes"]'),
+    seconds: document.querySelector('[data-unit="seconds"]')
+  };
+
+  var digits = [];
+  ["hours", "minutes", "seconds"].forEach(function (unit) {
+    for (var i = 0; i < 2; i++) {
+      var d = createDigit();
+      groups[unit].appendChild(d);
+      digits.push(d);
+    }
+  });
+
+  /* ---------- flip logic ---------- */
+
+  function setDigit(digit, value, animate) {
+    var current = digit.dataset.value;
+    if (current === value) return;
+
+    var top = digit.querySelector(".top span");
+    var bottom = digit.querySelector(".bottom span");
+    var flipTop = digit.querySelector(".flip-top span");
+    var flipBottom = digit.querySelector(".flip-bottom span");
+
+    if (!animate || current === undefined) {
+      top.textContent = value;
+      bottom.textContent = value;
+      digit.dataset.value = value;
+      return;
+    }
+
+    /* static top shows the NEXT value, static bottom keeps the OLD value.
+       flip-top (old) folds down, flip-bottom (new) unfolds over it. */
+    flipTop.textContent = current;
+    flipBottom.textContent = value;
+    top.textContent = value;
+
+    digit.classList.add("flipping");
+    digit.dataset.value = value;
+
+    var flipBottomEl = digit.querySelector(".flip-bottom");
+    var done = function () {
+      bottom.textContent = value;
+      digit.classList.remove("flipping");
+      flipBottomEl.removeEventListener("animationend", done);
+    };
+    flipBottomEl.addEventListener("animationend", done);
+  }
+
+  var firstRun = true;
+
+  function update() {
+    var now = new Date();
+    var str =
+      String(now.getHours()).padStart(2, "0") +
+      String(now.getMinutes()).padStart(2, "0") +
+      String(now.getSeconds()).padStart(2, "0");
+
+    for (var i = 0; i < 6; i++) {
+      setDigit(digits[i], str[i], !firstRun);
+    }
+    firstRun = false;
+  }
+
+  update();
+  /* align ticks to the wall clock second */
+  setTimeout(function tick() {
+    update();
+    setTimeout(tick, 1000 - (Date.now() % 1000));
+  }, 1000 - (Date.now() % 1000));
+
+  /* ---------- fullscreen ---------- */
+
+  var fsBtn = document.getElementById("fsBtn");
+  var fsLabel = document.getElementById("fsLabel");
+
+  fsBtn.addEventListener("click", function () {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      document.documentElement.requestFullscreen().catch(function () {});
+    }
+  });
+
+  var idleTimer = null;
+
+  function wake() {
+    document.body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    if (document.fullscreenElement) {
+      idleTimer = setTimeout(function () {
+        document.body.classList.add("idle");
+      }, 2500);
+    }
+  }
+
+  document.addEventListener("fullscreenchange", function () {
+    var fs = !!document.fullscreenElement;
+    document.body.classList.toggle("fullscreen", fs);
+    fsLabel.textContent = fs ? "Exit Fullscreen" : "Fullscreen";
+    wake();
+  });
+
+  document.addEventListener("mousemove", wake);
+  document.addEventListener("touchstart", wake);
+  document.addEventListener("keydown", wake);
+})();
+</script>
+</body>
+</html>
